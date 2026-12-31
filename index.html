@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1E1B18" />
+  <title>ラーメンエース バイトマニュアル</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 上部固定ヘッダー -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <span class="brand-badge">ACE</span>
+        <div class="brand-text">
+          <h1>ラーメンエース</h1>
+          <p>バイト業務マニュアル</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btnEditToggle" class="pill-btn lock-btn" type="button" aria-label="編集モード切替">
+          <span class="lock-icon">🔒</span>
+          <span class="lock-label">閲覧中</span>
+        </button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="共有・設定">⚙️</button>
+      </div>
+    </div>
+
+    <!-- 検索バー -->
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="キーワード検索（例: ヤサイ、コール、豚足、トイレ）"
+        autocomplete="off"
+      />
+      <button id="btnClearSearch" class="clear-search hidden" type="button" aria-label="検索をクリア">✕</button>
+    </div>
+
+    <!-- 編集モード中のバナー -->
+    <div id="editModeBanner" class="edit-banner hidden">
+      <span>✏️ 編集モード中：写真の追加・補足メモの編集・項目追加ができます</span>
+      <button id="btnLockNow" type="button">ロックする</button>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main id="mainContent" class="main-content" aria-live="polite"></main>
+
+  <!-- 下部固定タブバー -->
+  <nav id="bottomNav" class="bottom-nav" aria-label="セクション切替"></nav>
+
+  <!-- 写真拡大ライトボックス -->
+  <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="写真拡大表示">
+    <div class="modal-backdrop" data-close="lightboxModal"></div>
+    <div class="lightbox-body">
+      <button class="lightbox-close" type="button" data-close="lightboxModal" aria-label="閉じる">✕</button>
+      <img id="lightboxImg" src="" alt="" />
+      <p id="lightboxCaption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <!-- パスコード入力モーダル -->
+  <div id="passcodeModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="編集モードのロック解除">
+    <div class="modal-backdrop" data-close="passcodeModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2>🔓 編集モードを解除</h2>
+        <button class="sheet-close" type="button" data-close="passcodeModal">✕</button>
+      </div>
+      <p class="sheet-desc">写真アップロードや補足メモを編集するにはパスコードを入力してください。（初期値：<code>1800</code>）</p>
+      <form id="passcodeForm">
+        <input
+          id="passcodeInput"
+          type="password"
+          inputmode="numeric"
+          placeholder="パスコードを入力"
+          autocomplete="off"
+          required
+        />
+        <p id="passcodeError" class="error-text hidden">パスコードが違います</p>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-secondary" data-close="passcodeModal">キャンセル</button>
+          <button type="submit" class="btn btn-primary">ロック解除</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 写真アップロードモーダル -->
+  <div id="photoModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="写真を追加">
+    <div class="modal-backdrop" data-close="photoModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2>📷 写真を追加</h2>
+        <button class="sheet-close" type="button" data-close="photoModal">✕</button>
+      </div>
+      <p id="photoTargetTitle" class="sheet-target"></p>
+      <form id="photoForm">
+        <div class="photo-pick-row">
+          <label class="file-btn">
+            📸 カメラで撮影 / 写真を選ぶ
+            <input id="photoFileInput" type="file" accept="image/*" />
+          </label>
+        </div>
+        <div id="photoPreviewWrap" class="photo-preview-wrap hidden">
+          <img id="photoPreviewImg" src="" alt="プレビュー" />
+          <span id="photoSizeInfo" class="photo-size-info"></span>
+        </div>
+        <label class="field-label" for="photoCaptionInput">写真の説明（補足キャプション）</label>
+        <textarea
+          id="photoCaptionInput"
+          rows="3"
+          placeholder="例：赤いシールはこの位置！／「A」の袋は冷凍庫の右奥にあります"
+        ></textarea>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-secondary" data-close="photoModal">キャンセル</button>
+          <button id="btnSavePhoto" type="submit" class="btn btn-primary" disabled>保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 補足メモ追加・編集モーダル -->
+  <div id="noteModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="補足メモの編集">
+    <div class="modal-backdrop" data-close="noteModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2 id="noteModalTitle">📝 補足メモを追加</h2>
+        <button class="sheet-close" type="button" data-close="noteModal">✕</button>
+      </div>
+      <p id="noteTargetTitle" class="sheet-target"></p>
+      <form id="noteForm">
+        <label class="field-label" for="noteTextInput">補足内容</label>
+        <textarea
+          id="noteTextInput"
+          rows="4"
+          placeholder="現場のコツ、グラム数、変更点などを入力..."
+          required
+        ></textarea>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-secondary" data-close="noteModal">キャンセル</button>
+          <button type="submit" class="btn btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新しい手順項目追加モーダル -->
+  <div id="customItemModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="新しい手順を追加">
+    <div class="modal-backdrop" data-close="customItemModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2>➕ 新しい手順を追加</h2>
+        <button class="sheet-close" type="button" data-close="customItemModal">✕</button>
+      </div>
+      <p id="customItemGroupTitle" class="sheet-target"></p>
+      <form id="customItemForm">
+        <label class="field-label" for="customTitleInput">タイトル（必須）</label>
+        <input id="customTitleInput" type="text" placeholder="例：限定トッピングの準備" required />
+        <label class="field-label" for="customSummaryInput">要点・手順（必須）</label>
+        <textarea id="customSummaryInput" rows="3" placeholder="例：小皿に〇〇g盛って冷蔵庫に並べる" required></textarea>
+        <label class="field-label" for="customDetailsInput">詳細ポイント（改行区切り・任意）</label>
+        <textarea id="customDetailsInput" rows="3" placeholder="複数行で入力すると箇条書きになります"></textarea>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-secondary" data-close="customItemModal">キャンセル</button>
+          <button type="submit" class="btn btn-primary">追加する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 共有・設定モーダル -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="共有・設定">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2>⚙️ データ共有・設定</h2>
+        <button class="sheet-close" type="button" data-close="settingsModal">✕</button>
+      </div>
+
+      <div class="settings-block">
+        <h3>📤 他のスマホへ共有（書き出し）</h3>
+        <p class="sheet-desc">追加した写真・補足メモ・追加手順をすべて1つのJSONファイルに保存します。LINEやAirDropで送れば他のスタッフのスマホでも読み込めます。</p>
+        <button id="btnExportJson" type="button" class="btn btn-primary btn-full">バックアップJSONを書き出す</button>
+      </div>
+
+      <div class="settings-block">
+        <h3>📥 共有データの読み込み</h3>
+        <p class="sheet-desc">受け取ったJSONファイルを読み込みます。</p>
+        <div class="import-btns">
+          <label class="btn btn-secondary btn-full file-inline-btn">
+            統合して読み込む（既存を残す）
+            <input id="importMergeInput" type="file" accept=".json,application/json" />
+          </label>
+          <label class="btn btn-outline-danger btn-full file-inline-btn">
+            上書きして読み込む
+            <input id="importReplaceInput" type="file" accept=".json,application/json" />
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-block">
+        <h3>🔑 編集パスコード変更</h3>
+        <form id="changePasscodeForm" class="inline-form">
+          <input id="newPasscodeInput" type="text" inputmode="numeric" placeholder="新しいパスコード（例: 1800）" minlength="4" maxlength="12" required />
+          <button type="submit" class="btn btn-secondary">変更</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
