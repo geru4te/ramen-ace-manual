@@ -143,8 +143,8 @@
           <div class="visual-card-title">⏱ ヤサイ茹でタイムライン（麺タイマー基準）</div>
           <div class="timeline-grid">
             <div class="timeline-step">
-              <div class="timeline-time">1:30</div>
-              <div class="timeline-desc">茹で始め<br>（2分切った辺り）</div>
+              <div class="timeline-time">2:00</div>
+              <div class="timeline-desc">残り2:00から<br>茹で始め</div>
             </div>
             <div class="timeline-step">
               <div class="timeline-time">0:30</div>
@@ -165,7 +165,7 @@
         { k: '🧀 魚粉・粉チーズ', v: '深皿でグラム計量（汁なし時は要確認）' },
         { k: '🍜 汁なし黄身', v: '黄身分離→ガスバーナーへ（2個〜は小皿分け）' },
         { k: '🧊 つけめん', v: '専用丼を冷水へ＋ごま・ゆず果汁を水切りへ' },
-        { k: '📍 置き場所', v: '店主がチャーシュー切った後の容器の上' }
+        { k: '📍 置き場所', v: '店長がチャーシュー切った後の容器の上' }
       ];
       return `
         <div class="visual-card">
