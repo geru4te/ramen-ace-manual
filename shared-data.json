@@ -1,7 +1,7 @@
 {
   "app": "ramen-ace-manual",
   "version": 1,
-  "updatedAt": "2027-01-01T10:55:54.904Z",
+  "updatedAt": "2027-01-01T11:16:40.760Z",
   "overrides": {
     "basics-greeting": {
       "itemId": "basics-greeting",
@@ -117,11 +117,21 @@
       "itemId": "close-stock-2",
       "photos": [],
       "notes": [],
-      "editedTitle": "冷凍庫から「豚足5・豚の頭8」をスープ鍋に入れて蓋をする",
-      "editedSummary": "厨房奥の冷凍庫から「豚足5・豚の頭8」（数量は毎回店長に確認する。）を取り出し、スープの寸胴鍋に入れて蓋をする。",
+      "editedTitle": "冷凍庫から豚足5・豚の頭8・モミジ1袋を準備",
+      "editedSummary": "厨房奥の冷凍庫から「豚足5・豚の頭8」（数量は毎回店長に確認する。）を取り出し、スープの寸胴鍋に入れて蓋をする。モミジはシンクへ",
       "editedDetails": [
         "豚の頭が入っていた袋は水洗いして干しておく。",
         "（※豚足5・豚の頭8。来客数によって変動する場合があるので毎回店長に確認）"
+      ]
+    },
+    "close-stock-3": {
+      "itemId": "close-stock-3",
+      "photos": [],
+      "notes": [],
+      "editedTitle": "外冷蔵庫のアブラをシンクに置く",
+      "editedSummary": "外冷蔵庫から持ってきたアブラを右のシンクに置く。",
+      "editedDetails": [
+        "残ったもやしがある場合は冷蔵ショーケース左側の上から2段目に集めておく。"
       ]
     },
     "close-tip-1": {
@@ -314,17 +324,24 @@
       "editedTitle": "20:00くらい 賄い食べる",
       "editedSummary": "落ち着いているタイミングを見て賄いをいただく。（タイムカード打刻は不要）",
       "editedDetails": []
-    },
-    "close-stock-3": {
-      "itemId": "close-stock-3",
-      "photos": [],
-      "notes": [],
-      "editedTitle": "外冷蔵庫のアブラをシンクに置く",
-      "editedSummary": "外冷蔵庫から持ってきたアブラを右のシンクに置く。",
-      "editedDetails": [
-        "残ったもやしがある場合は冷蔵ショーケース左側の上から2段目に集めておく。"
-      ]
     }
   },
-  "customItems": []
+  "customItems": [
+    {
+      "id": "custom_1798801799715_033e",
+      "sectionId": "close",
+      "groupId": "close-tasks",
+      "title": "明日の準備",
+      "summary": "用意した背脂、モミジ、チャーシュー肉をシンクに置く",
+      "details": [
+        "背脂、モミジは袋のままシンクへ",
+        "チャーシュー肉は外の大ストッカーから運び、箱から出してシンクへ"
+      ],
+      "tags": [
+        "現場追加"
+      ],
+      "builtInPhotos": [],
+      "isCustom": true
+    }
+  ]
 }
