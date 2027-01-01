@@ -1,6 +1,22 @@
 // ラーメンエース バイトマニュアル メインロジック
 
 (function () {
+  const DEFAULT_SEASONINGS = [
+    '爪楊枝', 'お酢', '一味', '醤油',
+    '箸', 'コショウ', 'カレー粉', '青のり'
+  ];
+
+  const DEFAULT_YASAI_TIMER = [
+    { time: '2:00', desc: '残り2:00から\n茹で始め' },
+    { time: '0:30', desc: '余りヤサイ投入\n2〜3秒温め湯切り' },
+    { time: '0:00', desc: '青いかごへ\n移して完了！' }
+  ];
+
+  const DEFAULT_CALL_ORDER = {
+    steps: ['① 普通ラーメン（1〜4順）', '② 汁なし', '③ つけめん'],
+    sub: '次のコール合図：店長が最後のトッピングを入れている時（目安順：ヤサイ → チャーシュー → ニンニク → アブラ → カラメ）'
+  };
+
   const DEFAULT_TOPPING_BOXES = [
     { k: '🥚 生たまご', v: '割らずに深皿2個重ねの中へ' },
     { k: '🌶 生唐辛子・生姜', v: '小皿（唐辛子＝匙1／生姜＝レンゲ3/4）' },
@@ -26,7 +42,7 @@
     noteTargetItemId: null,
     editingNoteId: null,
     editTextTargetItemId: null,
-    toppingTargetItemId: null,
+    visualTarget: null,
     customItemTarget: null
   };
 
@@ -69,11 +85,13 @@
     editItemSummaryInput: document.getElementById('editItemSummaryInput'),
     editItemDetailsInput: document.getElementById('editItemDetailsInput'),
     btnResetItemText: document.getElementById('btnResetItemText'),
-    toppingModal: document.getElementById('toppingModal'),
-    toppingForm: document.getElementById('toppingForm'),
-    toppingEditorList: document.getElementById('toppingEditorList'),
-    btnAddToppingRow: document.getElementById('btnAddToppingRow'),
-    btnResetToppings: document.getElementById('btnResetToppings'),
+    visualModal: document.getElementById('visualModal'),
+    visualModalTitle: document.getElementById('visualModalTitle'),
+    visualModalDesc: document.getElementById('visualModalDesc'),
+    visualForm: document.getElementById('visualForm'),
+    visualEditorBody: document.getElementById('visualEditorBody'),
+    btnAddVisualRow: document.getElementById('btnAddVisualRow'),
+    btnResetVisual: document.getElementById('btnResetVisual'),
     customItemModal: document.getElementById('customItemModal'),
     customItemGroupTitle: document.getElementById('customItemGroupTitle'),
     customItemForm: document.getElementById('customItemForm'),
@@ -176,6 +194,21 @@
     return { total, done };
   }
 
+  function getSeasoningsList(itemId) {
+    const ov = state.overrides[itemId];
+    return ov && Array.isArray(ov.editedSeasonings) ? ov.editedSeasonings : DEFAULT_SEASONINGS;
+  }
+
+  function getYasaiTimerSteps(itemId) {
+    const ov = state.overrides[itemId];
+    return ov && Array.isArray(ov.editedYasaiTimer) ? ov.editedYasaiTimer : DEFAULT_YASAI_TIMER;
+  }
+
+  function getCallOrderData(itemId) {
+    const ov = state.overrides[itemId];
+    return ov && ov.editedCallOrder ? ov.editedCallOrder : DEFAULT_CALL_ORDER;
+  }
+
   function getToppingBoxes(itemId) {
     const ov = state.overrides[itemId];
     if (ov && Array.isArray(ov.editedToppings)) {
@@ -184,15 +217,20 @@
     return DEFAULT_TOPPING_BOXES;
   }
 
+  function renderVisualEditBtn(type, itemId) {
+    if (!state.editMode) return '';
+    return `<button class="mini-link-btn" type="button" data-action="edit-visual" data-visual-type="${escapeHtml(type)}" data-item-id="${escapeHtml(itemId)}" style="background:#fff; border:1px solid var(--accent-border); border-radius:6px; padding:2px 8px; color:#7c5200; white-space:nowrap;">✏️ 図解を編集</button>`;
+  }
+
   function renderVisualCard(type, itemId) {
     if (type === 'seasonings') {
-      const list = [
-        '爪楊枝', 'お酢', '一味', '醤油',
-        '箸', 'コショウ', 'カレー粉', '青のり'
-      ];
+      const list = getSeasoningsList(itemId);
       return `
         <div class="visual-card">
-          <div class="visual-card-title">📊 調味料の並び順（左 → 右）</div>
+          <div class="visual-card-title" style="justify-content: space-between;">
+            <span>📊 調味料の並び順（左 → 右）</span>
+            ${renderVisualEditBtn('seasonings', itemId)}
+          </div>
           <div class="seasoning-strip">
             ${list
               .map(
@@ -209,22 +247,24 @@
       `;
     }
     if (type === 'yasai-timer') {
+      const steps = getYasaiTimerSteps(itemId);
       return `
         <div class="visual-card">
-          <div class="visual-card-title">⏱ ヤサイ茹でタイムライン（麺タイマー基準）</div>
-          <div class="timeline-grid">
-            <div class="timeline-step">
-              <div class="timeline-time">2:00</div>
-              <div class="timeline-desc">残り2:00から<br>茹で始め</div>
-            </div>
-            <div class="timeline-step">
-              <div class="timeline-time">0:30</div>
-              <div class="timeline-desc">余りヤサイ投入<br>2〜3秒温め湯切り</div>
-            </div>
-            <div class="timeline-step">
-              <div class="timeline-time">0:00</div>
-              <div class="timeline-desc">青いかごへ<br>移して完了！</div>
-            </div>
+          <div class="visual-card-title" style="justify-content: space-between;">
+            <span>⏱ ヤサイ茹でタイムライン（麺タイマー基準）</span>
+            ${renderVisualEditBtn('yasai-timer', itemId)}
+          </div>
+          <div class="timeline-grid" style="grid-template-columns: repeat(${Math.min(Math.max(steps.length, 1), 4)}, 1fr);">
+            ${steps
+              .map(
+                (s) => `
+              <div class="timeline-step">
+                <div class="timeline-time">${escapeHtml(s.time)}</div>
+                <div class="timeline-desc">${escapeHtml(s.desc).replace(/\n/g, '<br>')}</div>
+              </div>
+            `
+              )
+              .join('')}
           </div>
         </div>
       `;
@@ -235,11 +275,7 @@
         <div class="visual-card">
           <div class="visual-card-title" style="justify-content: space-between;">
             <span>🥣 トッピング・サイド準備 早見表（ヤサイが先！）</span>
-            ${
-              state.editMode
-                ? `<button class="mini-link-btn" type="button" data-action="edit-toppings" data-item-id="${escapeHtml(itemId)}" style="background:#fff; border:1px solid var(--accent-border); border-radius:6px; padding:2px 8px; color:#7c5200;">✏️ 早見表を編集</button>`
-                : ''
-            }
+            ${renderVisualEditBtn('toppings', itemId)}
           </div>
           <div class="topping-grid">
             ${boxes
@@ -257,19 +293,23 @@
       `;
     }
     if (type === 'call-order') {
+      const co = getCallOrderData(itemId);
+      const steps = Array.isArray(co.steps) ? co.steps : [];
       return `
         <div class="visual-card">
-          <div class="visual-card-title">📣 コール順＆盛り付けタイミング</div>
-          <div class="flow-row">
-            <span class="flow-pill">① 普通ラーメン（1〜4順）</span>
-            <span class="flow-arrow">→</span>
-            <span class="flow-pill highlight">② 汁なし</span>
-            <span class="flow-arrow">→</span>
-            <span class="flow-pill highlight">③ つけめん</span>
+          <div class="visual-card-title" style="justify-content: space-between;">
+            <span>📣 コール順＆盛り付けタイミング</span>
+            ${renderVisualEditBtn('call-order', itemId)}
           </div>
-          <p class="flow-sub">
-            <strong>次のコール合図：</strong>店長が最後のトッピングを入れている時（目安順：ヤサイ → チャーシュー → ニンニク → アブラ → カラメ）
-          </p>
+          <div class="flow-row">
+            ${steps
+              .map(
+                (step, idx) =>
+                  `${idx > 0 ? '<span class="flow-arrow">→</span>' : ''}<span class="flow-pill ${idx > 0 ? 'highlight' : ''}">${escapeHtml(step)}</span>`
+              )
+              .join('')}
+          </div>
+          ${co.sub ? `<p class="flow-sub">${escapeHtml(co.sub)}</p>` : ''}
         </div>
       `;
     }
@@ -524,6 +564,13 @@
               ...(item.tags || []),
               ...(item.visualCard === 'toppings'
                 ? getToppingBoxes(item.id).flatMap((b) => [b.k, b.v])
+                : []),
+              ...(item.visualCard === 'seasonings' ? getSeasoningsList(item.id) : []),
+              ...(item.visualCard === 'yasai-timer'
+                ? getYasaiTimerSteps(item.id).flatMap((s) => [s.time, s.desc])
+                : []),
+              ...(item.visualCard === 'call-order'
+                ? [...(getCallOrderData(item.id).steps || []), getCallOrderData(item.id).sub || '']
                 : []),
               ...(ov.notes || []).map((n) => n.text),
               ...(ov.photos || []).map((p) => p.caption || '')
@@ -780,14 +827,10 @@
         return;
       }
 
-      if (action === 'edit-toppings') {
+      if (action === 'edit-visual') {
         const itemId = target.dataset.itemId;
-        state.toppingTargetItemId = itemId;
-        const boxes = getToppingBoxes(itemId);
-        const isEdited = !!(state.overrides[itemId] && Array.isArray(state.overrides[itemId].editedToppings));
-        el.btnResetToppings.classList.toggle('hidden', !isEdited);
-        renderToppingEditorRows(boxes);
-        openModal(el.toppingModal);
+        const type = target.dataset.visualType;
+        openVisualEditor(type, itemId);
         return;
       }
 
@@ -963,79 +1006,176 @@
       showToast('📝 補足メモを保存しました');
     });
 
-    // トッピング早見表エディタの行描画
-    function renderToppingEditorRows(boxes) {
-      el.toppingEditorList.innerHTML = boxes
-        .map(
-          (b, idx) => `
-        <div class="topping-edit-row" style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
-          <div style="display: flex; gap: 6px; align-items: center;">
-            <input type="text" class="tp-k-input" value="${escapeHtml(b.k)}" placeholder="項目名（例: 🥚 生たまご）" required style="flex: 1;" />
-            <button type="button" class="mini-link-btn danger tp-remove-btn" data-idx="${idx}" aria-label="削除" style="font-size: 14px; padding: 4px 8px;">✕</button>
+    // 図解カード共通エディタ
+    function makeVisualRowHtml(type, data) {
+      if (type === 'toppings') {
+        return `
+          <div class="visual-edit-row" style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="text" class="ve-k" value="${escapeHtml(data.k || '')}" placeholder="項目名（例: 🥚 生たまご）" required style="flex: 1;" />
+              <button type="button" class="mini-link-btn danger ve-remove" aria-label="削除" style="font-size: 14px; padding: 4px 8px;">✕</button>
+            </div>
+            <input type="text" class="ve-v" value="${escapeHtml(data.v || '')}" placeholder="準備内容・皿・グラム数など" required />
           </div>
-          <input type="text" class="tp-v-input" value="${escapeHtml(b.v)}" placeholder="準備内容（例: 割らずに深皿2個重ねの中へ）" required />
-        </div>
-      `
-        )
-        .join('');
+        `;
+      }
+      if (type === 'seasonings') {
+        return `
+          <div class="visual-edit-row" style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; gap: 6px; align-items: center;">
+            <input type="text" class="ve-name" value="${escapeHtml(data || '')}" placeholder="調味料名（例: 爪楊枝）" required style="flex: 1;" />
+            <button type="button" class="mini-link-btn ve-up" aria-label="上へ" style="font-size: 13px; padding: 4px 6px;">↑</button>
+            <button type="button" class="mini-link-btn ve-down" aria-label="下へ" style="font-size: 13px; padding: 4px 6px;">↓</button>
+            <button type="button" class="mini-link-btn danger ve-remove" aria-label="削除" style="font-size: 14px; padding: 4px 6px;">✕</button>
+          </div>
+        `;
+      }
+      if (type === 'yasai-timer') {
+        return `
+          <div class="visual-edit-row" style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="text" class="ve-time" value="${escapeHtml(data.time || '')}" placeholder="時間（例: 2:00）" required style="flex: 1;" />
+              <button type="button" class="mini-link-btn danger ve-remove" aria-label="削除" style="font-size: 14px; padding: 4px 8px;">✕</button>
+            </div>
+            <textarea class="ve-desc" rows="2" placeholder="やること（改行可）" required>${escapeHtml(data.desc || '')}</textarea>
+          </div>
+        `;
+      }
+      return '';
     }
 
-    el.toppingEditorList.addEventListener('click', (e) => {
-      const rmBtn = e.target.closest('.tp-remove-btn');
-      if (!rmBtn) return;
-      const row = rmBtn.closest('.topping-edit-row');
-      if (row) row.remove();
+    function openVisualEditor(type, itemId) {
+      state.visualTarget = { type, itemId };
+      const ov = state.overrides[itemId] || {};
+      if (type === 'toppings') {
+        el.visualModalTitle.textContent = '🥣 トッピング早見表を編集';
+        el.visualModalDesc.textContent = '各トッピングの名前・準備内容を書き換えたり、新しい項目を追加できます。';
+        el.visualEditorBody.innerHTML = getToppingBoxes(itemId)
+          .map((b) => makeVisualRowHtml('toppings', b))
+          .join('');
+        el.btnAddVisualRow.textContent = '＋ トッピング項目を追加';
+        el.btnAddVisualRow.classList.remove('hidden');
+        el.btnResetVisual.classList.toggle('hidden', !Array.isArray(ov.editedToppings));
+      } else if (type === 'seasonings') {
+        el.visualModalTitle.textContent = '📊 調味料の並び順を編集';
+        el.visualModalDesc.textContent = '左から右への並び順を編集できます（↑↓で順番変更、項目追加・削除も可能）。';
+        el.visualEditorBody.innerHTML = getSeasoningsList(itemId)
+          .map((name) => makeVisualRowHtml('seasonings', name))
+          .join('');
+        el.btnAddVisualRow.textContent = '＋ 調味料を追加';
+        el.btnAddVisualRow.classList.remove('hidden');
+        el.btnResetVisual.classList.toggle('hidden', !Array.isArray(ov.editedSeasonings));
+      } else if (type === 'yasai-timer') {
+        el.visualModalTitle.textContent = '⏱ ヤサイ茹でタイムラインを編集';
+        el.visualModalDesc.textContent = '各ステップの残り時間と作業内容を編集できます。';
+        el.visualEditorBody.innerHTML = getYasaiTimerSteps(itemId)
+          .map((s) => makeVisualRowHtml('yasai-timer', s))
+          .join('');
+        el.btnAddVisualRow.textContent = '＋ タイミングを追加';
+        el.btnAddVisualRow.classList.remove('hidden');
+        el.btnResetVisual.classList.toggle('hidden', !Array.isArray(ov.editedYasaiTimer));
+      } else if (type === 'call-order') {
+        const co = getCallOrderData(itemId);
+        el.visualModalTitle.textContent = '📣 コール順＆タイミングを編集';
+        el.visualModalDesc.textContent = 'コール順（1行＝1ステップ）と下の補足テキストを編集できます。';
+        el.visualEditorBody.innerHTML = `
+          <div>
+            <label class="field-label" for="veCallSteps">コール順（1行ごとに矢印で繋がります）</label>
+            <textarea id="veCallSteps" rows="4" required>${escapeHtml((co.steps || []).join('\n'))}</textarea>
+          </div>
+          <div>
+            <label class="field-label" for="veCallSub">次のコール合図・補足説明</label>
+            <textarea id="veCallSub" rows="3">${escapeHtml(co.sub || '')}</textarea>
+          </div>
+        `;
+        el.btnAddVisualRow.classList.add('hidden');
+        el.btnResetVisual.classList.toggle('hidden', !ov.editedCallOrder);
+      }
+      openModal(el.visualModal);
+    }
+
+    el.visualEditorBody.addEventListener('click', (e) => {
+      const row = e.target.closest('.visual-edit-row');
+      if (!row) return;
+      if (e.target.closest('.ve-remove')) {
+        row.remove();
+      } else if (e.target.closest('.ve-up') && row.previousElementSibling) {
+        row.parentNode.insertBefore(row, row.previousElementSibling);
+      } else if (e.target.closest('.ve-down') && row.nextElementSibling) {
+        row.parentNode.insertBefore(row.nextElementSibling, row);
+      }
     });
 
-    el.btnAddToppingRow.addEventListener('click', () => {
-      const div = document.createElement('div');
-      div.className = 'topping-edit-row';
-      div.style.cssText =
-        'background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;';
-      div.innerHTML = `
-        <div style="display: flex; gap: 6px; align-items: center;">
-          <input type="text" class="tp-k-input" value="" placeholder="項目名（例: 🧄 限定トッピング）" required style="flex: 1;" />
-          <button type="button" class="mini-link-btn danger tp-remove-btn" aria-label="削除" style="font-size: 14px; padding: 4px 8px;">✕</button>
-        </div>
-        <input type="text" class="tp-v-input" value="" placeholder="準備内容・皿・グラム数など" required />
-      `;
-      el.toppingEditorList.appendChild(div);
-      const firstInput = div.querySelector('.tp-k-input');
+    el.btnAddVisualRow.addEventListener('click', () => {
+      if (!state.visualTarget) return;
+      const type = state.visualTarget.type;
+      const empty = type === 'seasonings' ? '' : {};
+      el.visualEditorBody.insertAdjacentHTML('beforeend', makeVisualRowHtml(type, empty));
+      const last = el.visualEditorBody.lastElementChild;
+      const firstInput = last && last.querySelector('input, textarea');
       if (firstInput) firstInput.focus();
     });
 
-    el.toppingForm.addEventListener('submit', async (e) => {
+    el.visualForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const itemId = state.toppingTargetItemId;
-      if (!itemId) return;
-      const rows = Array.from(el.toppingEditorList.querySelectorAll('.topping-edit-row'));
-      const boxes = rows
-        .map((r) => ({
-          k: r.querySelector('.tp-k-input').value.trim(),
-          v: r.querySelector('.tp-v-input').value.trim()
-        }))
-        .filter((b) => b.k || b.v);
+      if (!state.visualTarget) return;
+      const { type, itemId } = state.visualTarget;
       const ov = state.overrides[itemId] || { itemId, photos: [], notes: [] };
-      ov.editedToppings = boxes;
+
+      if (type === 'toppings') {
+        const rows = Array.from(el.visualEditorBody.querySelectorAll('.visual-edit-row'));
+        ov.editedToppings = rows
+          .map((r) => ({
+            k: r.querySelector('.ve-k').value.trim(),
+            v: r.querySelector('.ve-v').value.trim()
+          }))
+          .filter((b) => b.k || b.v);
+      } else if (type === 'seasonings') {
+        const rows = Array.from(el.visualEditorBody.querySelectorAll('.visual-edit-row'));
+        ov.editedSeasonings = rows
+          .map((r) => r.querySelector('.ve-name').value.trim())
+          .filter(Boolean);
+      } else if (type === 'yasai-timer') {
+        const rows = Array.from(el.visualEditorBody.querySelectorAll('.visual-edit-row'));
+        ov.editedYasaiTimer = rows
+          .map((r) => ({
+            time: r.querySelector('.ve-time').value.trim(),
+            desc: r.querySelector('.ve-desc').value.trim()
+          }))
+          .filter((s) => s.time || s.desc);
+      } else if (type === 'call-order') {
+        const stepsEl = document.getElementById('veCallSteps');
+        const subEl = document.getElementById('veCallSub');
+        ov.editedCallOrder = {
+          steps: stepsEl.value
+            .split('\n')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          sub: subEl.value.trim()
+        };
+      }
+
       state.overrides[itemId] = ov;
       await window.ManualDB.saveItemOverride(ov);
-      closeModal(el.toppingModal);
+      closeModal(el.visualModal);
       renderAll();
-      showToast('🥣 トッピング早見表を保存しました');
+      showToast('✏️ 図解カードを保存しました');
     });
 
-    el.btnResetToppings.addEventListener('click', async () => {
-      const itemId = state.toppingTargetItemId;
-      if (!itemId) return;
-      if (!confirm('トッピング早見表を初期状態に戻しますか？')) return;
+    el.btnResetVisual.addEventListener('click', async () => {
+      if (!state.visualTarget) return;
+      const { type, itemId } = state.visualTarget;
+      if (!confirm('この図解カードを初期状態に戻しますか？')) return;
       const ov = state.overrides[itemId];
       if (ov) {
-        delete ov.editedToppings;
+        if (type === 'toppings') delete ov.editedToppings;
+        if (type === 'seasonings') delete ov.editedSeasonings;
+        if (type === 'yasai-timer') delete ov.editedYasaiTimer;
+        if (type === 'call-order') delete ov.editedCallOrder;
         await window.ManualDB.saveItemOverride(ov);
       }
-      closeModal(el.toppingModal);
+      closeModal(el.visualModal);
       renderAll();
-      showToast('早見表を初期状態に戻しました');
+      showToast('図解カードを初期状態に戻しました');
     });
 
     // 本文テキスト編集保存
