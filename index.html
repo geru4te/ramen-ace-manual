@@ -41,8 +41,11 @@
 
     <!-- 編集モード中のバナー -->
     <div id="editModeBanner" class="edit-banner hidden">
-      <span>✏️ 編集モード中：写真の追加・補足メモの編集・項目追加ができます</span>
-      <button id="btnLockNow" type="button">ロックする</button>
+      <span>✏️ 編集中：本文・写真・補足メモを編集できます</span>
+      <div style="display: flex; gap: 6px; flex-shrink: 0;">
+        <button id="btnQuickPublish" type="button" class="hidden" style="background: #d92d20; color: #fff;">☁️ GitHub反映</button>
+        <button id="btnLockNow" type="button">ロック</button>
+      </div>
     </div>
   </header>
 
@@ -209,6 +212,32 @@
       </div>
 
       <div class="settings-block">
+        <h3>☁️ GitHub 直接公開（全員のスマホURLへ反映）</h3>
+        <p class="sheet-desc">
+          管理者スマホに GitHub トークンを1回登録すると、編集した本文・写真・補足メモをボタン1つで全員のURLへ反映できます。（トークンはこのスマホ内のみに保存されます）
+        </p>
+        <form id="githubConfigForm">
+          <label class="field-label" for="ghRepoInput">リポジトリ（owner/repo）</label>
+          <input id="ghRepoInput" type="text" placeholder="geru4te/ramen-ace-manual" required />
+          <label class="field-label" for="ghBranchInput">ブランチ</label>
+          <input id="ghBranchInput" type="text" placeholder="main" required />
+          <label class="field-label" for="ghTokenInput">GitHub アクセストークン（Fine-grained PAT）</label>
+          <input id="ghTokenInput" type="password" placeholder="github_pat_...（未入力なら現在値を維持）" autocomplete="off" />
+          <p id="ghTokenStatus" class="sheet-desc" style="margin-top: 6px; margin-bottom: 8px;"></p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-secondary" style="flex: 1;">設定を保存</button>
+            <button id="btnClearGhToken" type="button" class="btn btn-outline-danger">トークン削除</button>
+          </div>
+        </form>
+        <button id="btnPublishGitHub" type="button" class="btn btn-primary btn-full" style="margin-top: 10px;">
+          🚀 今の編集内容を GitHub へ公開反映する
+        </button>
+        <button id="btnForceSyncShared" type="button" class="btn btn-secondary btn-full" style="margin-top: 8px;">
+          🔄 GitHub の最新データを再読み込み
+        </button>
+      </div>
+
+      <div class="settings-block">
         <h3>📤 他のスマホへ共有（書き出し）</h3>
         <p class="sheet-desc">追加した写真・補足メモ・追加手順をすべて1つのJSONファイルに保存します。LINEやAirDropで送れば他のスタッフのスマホでも読み込めます。</p>
         <button id="btnExportJson" type="button" class="btn btn-primary btn-full">バックアップJSONを書き出す</button>
@@ -242,8 +271,8 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./data.js?v=2"></script>
-  <script src="./db.js?v=2"></script>
-  <script src="./app.js?v=2"></script>
+  <script src="./data.js?v=3"></script>
+  <script src="./db.js?v=3"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
