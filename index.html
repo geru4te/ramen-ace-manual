@@ -178,24 +178,24 @@
     </div>
   </div>
 
-  <!-- トッピング早見表編集モーダル -->
-  <div id="toppingModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="トッピング早見表を編集">
-    <div class="modal-backdrop" data-close="toppingModal"></div>
+  <!-- 図解カード編集モーダル（早見表・調味料・タイマー・コール順 共通） -->
+  <div id="visualModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="図解カードを編集">
+    <div class="modal-backdrop" data-close="visualModal"></div>
     <div class="modal-sheet">
       <div class="sheet-header">
-        <h2>🥣 トッピング早見表を編集</h2>
-        <button class="sheet-close" type="button" data-close="toppingModal">✕</button>
+        <h2 id="visualModalTitle">✏️ 図解カードを編集</h2>
+        <button class="sheet-close" type="button" data-close="visualModal">✕</button>
       </div>
-      <p class="sheet-desc">各トッピングの名前・準備内容を書き換えたり、新しい項目を追加できます。</p>
-      <form id="toppingForm">
-        <div id="toppingEditorList" style="display: flex; flex-direction: column; gap: 10px;"></div>
-        <button id="btnAddToppingRow" type="button" class="add-custom-item-btn" style="margin-top: 10px;">
-          ＋ トッピング項目を追加
+      <p id="visualModalDesc" class="sheet-desc"></p>
+      <form id="visualForm">
+        <div id="visualEditorBody" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        <button id="btnAddVisualRow" type="button" class="add-custom-item-btn hidden" style="margin-top: 10px;">
+          ＋ 項目を追加
         </button>
         <div class="sheet-actions" style="justify-content: space-between; flex-wrap: wrap;">
-          <button id="btnResetToppings" type="button" class="btn btn-outline-danger hidden">初期値に戻す</button>
+          <button id="btnResetVisual" type="button" class="btn btn-outline-danger hidden">初期値に戻す</button>
           <div style="display: flex; gap: 8px; margin-left: auto;">
-            <button type="button" class="btn btn-secondary" data-close="toppingModal">キャンセル</button>
+            <button type="button" class="btn btn-secondary" data-close="visualModal">キャンセル</button>
             <button type="submit" class="btn btn-primary">保存する</button>
           </div>
         </div>
@@ -296,8 +296,8 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./data.js?v=4"></script>
-  <script src="./db.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./data.js?v=5"></script>
+  <script src="./db.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
