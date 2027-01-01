@@ -1,7 +1,7 @@
 {
   "app": "ramen-ace-manual",
   "version": 1,
-  "updatedAt": "2027-01-01T02:20:31.510Z",
+  "updatedAt": "2027-01-01T02:23:32.284Z",
   "overrides": {
     "basics-greeting": {
       "itemId": "basics-greeting",
@@ -25,6 +25,16 @@
         "【退勤打刻】業務が終わり店長の指示が出たら、タイムカード（QRコード）にて退勤打刻する。",
         "【退出時】退勤打刻のあとに着替えを行い、「お先に失礼します！」等と声掛けをして退出する。",
         "【賄い】昼の賄いは勤務時間に含まない。夜の部は20:00くらいにタイミングを見て賄いを食べる。"
+      ]
+    },
+    "basics-uniform": {
+      "itemId": "basics-uniform",
+      "photos": [],
+      "notes": [],
+      "editedTitle": "服装・持ち物",
+      "editedSummary": "動きやすい服装（半袖シャツ推奨）、前掛け・ハンドタオル（手拭き用）・頭巾を用意。",
+      "editedDetails": [
+        "頭巾（バンダナ・タオル・キャップ）は髪が長い場合は特に必須。"
       ]
     }
   },
