@@ -119,14 +119,15 @@
   }
 
   async function loadAllData() {
-    const [overridesArr, customItemsArr, checksObj, passcodeObj, ghConfigObj, lastSyncObj, itemOrdersObj] = await Promise.all([
+    const [overridesArr, customItemsArr, checksObj, passcodeObj, ghConfigObj, lastSyncObj, itemOrdersObj, viewPwHashObj] = await Promise.all([
       txGetAll(STORE_OVERRIDES),
       txGetAll(STORE_CUSTOM_ITEMS),
       txGet(STORE_STATE, 'checks'),
       txGet(STORE_STATE, 'passcode'),
       txGet(STORE_STATE, 'githubConfig'),
       txGet(STORE_STATE, 'lastSharedSyncAt'),
-      txGet(STORE_STATE, 'itemOrders')
+      txGet(STORE_STATE, 'itemOrders'),
+      txGet(STORE_STATE, 'viewPasswordHash')
     ]);
     const overrides = {};
     overridesArr.forEach((o) => {
@@ -141,7 +142,8 @@
         ? ghConfigObj.value
         : { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' },
       lastSharedSyncAt: lastSyncObj ? lastSyncObj.value : null,
-      itemOrders: itemOrdersObj ? itemOrdersObj.value : {}
+      itemOrders: itemOrdersObj ? itemOrdersObj.value : {},
+      viewPasswordHash: viewPwHashObj ? viewPwHashObj.value : null
     };
   }
 
@@ -176,6 +178,28 @@
 
   async function saveItemOrders(ordersMap) {
     return txPut(STORE_STATE, { key: 'itemOrders', value: ordersMap || {} });
+  }
+
+  async function saveViewPasswordHash(hashStr) {
+    return txPut(STORE_STATE, { key: 'viewPasswordHash', value: hashStr || null });
+  }
+
+  // SHA-256 ハッシュ計算（file:// など非HTTPS環境向けフォールバック付き）
+  async function hashText(text) {
+    const input = 'ramen-ace-v1:' + String(text || '');
+    if (window.crypto && window.crypto.subtle) {
+      const buf = new TextEncoder().encode(input);
+      const digest = await window.crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fnv_' + (h >>> 0).toString(16);
   }
 
   // 日本語・大容量画像でも安全に UTF-8 → Base64 変換
@@ -217,13 +241,16 @@
     if (remote.itemOrders && typeof remote.itemOrders === 'object') {
       await saveItemOrders(remote.itemOrders);
     }
+    if (remote.viewPasswordHash) {
+      await saveViewPasswordHash(remote.viewPasswordHash);
+    }
     await saveLastSharedSyncAt(remote.updatedAt);
     const data = await loadAllData();
     return { synced: true, updatedAt: remote.updatedAt, data };
   }
 
-  // 現在のローカル編集内容（本文編集・写真・補足メモ・追加手順・並び順）を GitHub の shared-data.json へ直接公開
-  async function publishToGitHub(config, overrides, customItems, itemOrders) {
+  // 現在のローカル編集内容（本文編集・写真・補足メモ・追加手順・並び順・閲覧パスワードハッシュ）を GitHub の shared-data.json へ直接公開
+  async function publishToGitHub(config, overrides, customItems, itemOrders, viewPasswordHash) {
     const repo = (config && config.repo ? config.repo : '').trim();
     const branch = (config && config.branch ? config.branch : 'main').trim() || 'main';
     const token = (config && config.token ? config.token : '').trim();
@@ -260,7 +287,8 @@
       updatedAt: nowIso,
       overrides: overrides || {},
       customItems: customItems || [],
-      itemOrders: itemOrders || {}
+      itemOrders: itemOrders || {},
+      viewPasswordHash: viewPasswordHash || null
     };
     const jsonString = JSON.stringify(payloadObj, null, 2);
     const body = {
@@ -381,6 +409,8 @@
     savePasscode,
     saveGitHubConfig,
     saveItemOrders,
+    saveViewPasswordHash,
+    hashText,
     syncFromSharedJson,
     publishToGitHub,
     exportBackupJSON,
