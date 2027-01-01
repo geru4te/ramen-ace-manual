@@ -1,7 +1,7 @@
 {
   "app": "ramen-ace-manual",
   "version": 1,
-  "updatedAt": "2027-01-01T11:29:14.974Z",
+  "updatedAt": "2027-01-01T11:43:27.154Z",
   "overrides": {
     "basics-greeting": {
       "itemId": "basics-greeting",
@@ -324,6 +324,17 @@
       "editedTitle": "20:00くらい 賄い食べる",
       "editedSummary": "落ち着いているタイミングを見て賄いをいただく。（タイムカード打刻は不要）",
       "editedDetails": []
+    },
+    "open-lunch-1": {
+      "itemId": "open-lunch-1",
+      "photos": [],
+      "notes": [],
+      "editedTitle": "11:30 シャッター・看板 → 14:30まで通常営業",
+      "editedSummary": "11:30にシャッターを開け「いらっしゃいませ。どうぞ！」と声掛けし照明看板を所定位置へセット。そのまま14:30まで通常営業をこなす。",
+      "editedDetails": [
+        "昼営業の看板位置は歩道と車道の間の植込みに置く。",
+        "店内に戻り手を洗って営業開始（11:30〜14:30）。"
+      ]
     }
   },
   "customItems": [
@@ -376,5 +387,6 @@
       "close-stock-2",
       "custom_1798801799715_033e"
     ]
-  }
+  },
+  "viewPasswordHash": "72298598833a81f7d8dba6997bc7d17fc7f9b83cfd4b2cd7da521dde0530ea5d"
 }
