@@ -14,6 +14,7 @@
     pendingPhotoDataUrl: null,
     noteTargetItemId: null,
     editingNoteId: null,
+    editTextTargetItemId: null,
     customItemTarget: null
   };
 
@@ -49,6 +50,12 @@
     noteTargetTitle: document.getElementById('noteTargetTitle'),
     noteForm: document.getElementById('noteForm'),
     noteTextInput: document.getElementById('noteTextInput'),
+    editItemModal: document.getElementById('editItemModal'),
+    editItemForm: document.getElementById('editItemForm'),
+    editItemTitleInput: document.getElementById('editItemTitleInput'),
+    editItemSummaryInput: document.getElementById('editItemSummaryInput'),
+    editItemDetailsInput: document.getElementById('editItemDetailsInput'),
+    btnResetItemText: document.getElementById('btnResetItemText'),
     customItemModal: document.getElementById('customItemModal'),
     customItemGroupTitle: document.getElementById('customItemGroupTitle'),
     customItemForm: document.getElementById('customItemForm'),
@@ -97,6 +104,36 @@
       (ci) => ci.sectionId === sectionId && ci.groupId === group.id
     );
     return [...group.items, ...extras];
+  }
+
+  function findRawItemById(itemId) {
+    const custom = state.customItems.find((ci) => ci.id === itemId);
+    if (custom) return custom;
+    for (const sec of window.MANUAL_SECTIONS) {
+      for (const g of sec.groups) {
+        const found = g.items.find((it) => it.id === itemId);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  function getEffectiveItem(item) {
+    if (item.isCustom) return item;
+    const ov = state.overrides[item.id];
+    if (!ov) return item;
+    const hasEdit =
+      ov.editedTitle !== undefined ||
+      ov.editedSummary !== undefined ||
+      ov.editedDetails !== undefined;
+    if (!hasEdit) return item;
+    return {
+      ...item,
+      title: ov.editedTitle !== undefined ? ov.editedTitle : item.title,
+      summary: ov.editedSummary !== undefined ? ov.editedSummary : item.summary,
+      details: ov.editedDetails !== undefined ? ov.editedDetails : item.details,
+      isTextEdited: true
+    };
   }
 
   function getSectionChecklistStats(section) {
@@ -205,7 +242,8 @@
     return '';
   }
 
-  function renderItemCard(item, hasChecklist, sectionBadgeText) {
+  function renderItemCard(rawItem, hasChecklist, sectionBadgeText) {
+    const item = getEffectiveItem(rawItem);
     const ov = state.overrides[item.id] || { photos: [], notes: [] };
     const isChecked = hasChecklist && !!state.checks[item.id];
     const builtInPhotos = item.builtInPhotos || [];
@@ -293,6 +331,9 @@
     const editBarHtml = state.editMode
       ? `
       <div class="item-edit-bar">
+        <button class="edit-action-btn primary" type="button" data-action="edit-item-text" data-item-id="${escapeHtml(item.id)}">
+          ✏️ 本文を編集
+        </button>
         <button class="edit-action-btn primary" type="button" data-action="add-photo" data-item-id="${escapeHtml(item.id)}" data-item-title="${escapeHtml(item.title)}">
           📷 写真を追加
         </button>
@@ -389,7 +430,8 @@
       const results = [];
       window.MANUAL_SECTIONS.forEach((sec) => {
         sec.groups.forEach((g) => {
-          getGroupItems(sec.id, g).forEach((item) => {
+          getGroupItems(sec.id, g).forEach((rawItem) => {
+            const item = getEffectiveItem(rawItem);
             const ov = state.overrides[item.id] || { photos: [], notes: [] };
             const haystack = [
               sec.title,
@@ -404,7 +446,7 @@
               .join(' ')
               .toLowerCase();
             if (haystack.includes(q)) {
-              results.push({ item, sec });
+              results.push({ item: rawItem, sec });
             }
           });
         });
@@ -602,6 +644,21 @@
         return;
       }
 
+      if (action === 'edit-item-text') {
+        const itemId = target.dataset.itemId;
+        const raw = findRawItemById(itemId);
+        if (!raw) return;
+        const eff = getEffectiveItem(raw);
+        state.editTextTargetItemId = itemId;
+        el.editItemTitleInput.value = eff.title || '';
+        el.editItemSummaryInput.value = eff.summary || '';
+        el.editItemDetailsInput.value = (eff.details || []).join('\n');
+        el.btnResetItemText.classList.toggle('hidden', raw.isCustom || !eff.isTextEdited);
+        openModal(el.editItemModal);
+        setTimeout(() => el.editItemTitleInput.focus(), 100);
+        return;
+      }
+
       if (action === 'add-photo') {
         state.photoTargetItemId = target.dataset.itemId;
         state.pendingPhotoDataUrl = null;
@@ -757,6 +814,56 @@
       closeModal(el.noteModal);
       renderAll();
       showToast('📝 補足メモを保存しました');
+    });
+
+    // 本文テキスト編集保存
+    el.editItemForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const itemId = state.editTextTargetItemId;
+      if (!itemId) return;
+      const title = el.editItemTitleInput.value.trim();
+      const summary = el.editItemSummaryInput.value.trim();
+      if (!title || !summary) return;
+      const details = el.editItemDetailsInput.value
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const raw = findRawItemById(itemId);
+      if (!raw) return;
+
+      if (raw.isCustom) {
+        raw.title = title;
+        raw.summary = summary;
+        raw.details = details;
+        await window.ManualDB.saveCustomItem(raw);
+      } else {
+        const ov = state.overrides[itemId] || { itemId, photos: [], notes: [] };
+        ov.editedTitle = title;
+        ov.editedSummary = summary;
+        ov.editedDetails = details;
+        state.overrides[itemId] = ov;
+        await window.ManualDB.saveItemOverride(ov);
+      }
+      closeModal(el.editItemModal);
+      renderAll();
+      showToast('✏️ 本文を保存しました');
+    });
+
+    // 本文テキストを初期状態に戻す
+    el.btnResetItemText.addEventListener('click', async () => {
+      const itemId = state.editTextTargetItemId;
+      if (!itemId) return;
+      if (!confirm('この項目の本文を元の文章に戻しますか？（追加した写真・補足メモは残ります）')) return;
+      const ov = state.overrides[itemId];
+      if (ov) {
+        delete ov.editedTitle;
+        delete ov.editedSummary;
+        delete ov.editedDetails;
+        await window.ManualDB.saveItemOverride(ov);
+      }
+      closeModal(el.editItemModal);
+      renderAll();
+      showToast('元の文章に戻しました');
     });
 
     // 新しい手順追加
