@@ -199,11 +199,16 @@
           (incoming.notes || []).forEach((n) => {
             if (!noteIds.has(n.id)) mergedNotes.push(n);
           });
-          await txPut(STORE_OVERRIDES, {
+          const merged = {
+            ...existing,
             itemId,
             photos: mergedPhotos,
             notes: mergedNotes
-          });
+          };
+          if (incoming.editedTitle !== undefined) merged.editedTitle = incoming.editedTitle;
+          if (incoming.editedSummary !== undefined) merged.editedSummary = incoming.editedSummary;
+          if (incoming.editedDetails !== undefined) merged.editedDetails = incoming.editedDetails;
+          await txPut(STORE_OVERRIDES, merged);
         } else {
           await txPut(STORE_OVERRIDES, incoming);
         }
