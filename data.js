@@ -6,7 +6,7 @@ window.MANUAL_SECTIONS = [
     id: 'basics',
     shortTitle: '基本',
     title: '基本・心得・接客',
-    subtitle: '衛生・服装・スマレジ打刻・両替・苦情対応',
+    subtitle: '衛生・服装・タイムカード打刻・両替・苦情対応',
     icon: '📋',
     hasChecklist: false,
     groups: [
