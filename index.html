@@ -3,11 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#1E1B18" />
   <title>ラーメンエース バイトマニュアル</title>
-  <link rel="stylesheet" href="./styles.css?v=2" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
-<body>
+<body class="view-locked">
+  <!-- 関係者専用 閲覧ロック画面 -->
+  <div id="viewLockScreen" class="view-lock-screen" role="dialog" aria-modal="true" aria-label="関係者ログイン">
+    <div class="view-lock-card">
+      <div class="view-lock-logo">
+        <img src="./images/ramen-icon.png" alt="ラーメンエース" />
+      </div>
+      <h2>ラーメンエース</h2>
+      <p class="view-lock-sub">スタッフ・関係者専用マニュアル</p>
+      <form id="viewLockForm">
+        <input
+          id="viewLockInput"
+          type="password"
+          placeholder="閲覧パスワードを入力"
+          autocomplete="current-password"
+          required
+        />
+        <p id="viewLockError" class="error-text hidden">パスワードが違います</p>
+        <button type="submit" class="btn btn-primary btn-full" style="margin-top: 12px;">
+          🔓 マニュアルを開く
+        </button>
+      </form>
+      <p class="view-lock-note">※ 一度入力するとこのスマホでは次回から自動で開きます</p>
+    </div>
+  </div>
   <!-- 上部固定ヘッダー -->
   <header class="app-header">
     <div class="header-top">
@@ -284,6 +309,18 @@
       </div>
 
       <div class="settings-block">
+        <h3>🔐 閲覧パスワード変更（関係者ロック）</h3>
+        <p class="sheet-desc">変更後に「☁️ GitHub反映」を押すと、他のスマホでも新しいパスワード入力が必要になります。（初期値：<code>ace1800</code>）</p>
+        <form id="changeViewPasswordForm" class="inline-form">
+          <input id="newViewPasswordInput" type="text" placeholder="新しい閲覧パスワード（4文字以上）" minlength="4" maxlength="32" required />
+          <button type="submit" class="btn btn-secondary">変更</button>
+        </form>
+        <button id="btnViewLogout" type="button" class="btn btn-outline-danger btn-full" style="margin-top: 8px;">
+          🔒 このスマホを閲覧ロック状態に戻す
+        </button>
+      </div>
+
+      <div class="settings-block">
         <h3>🔑 編集パスコード変更</h3>
         <form id="changePasscodeForm" class="inline-form">
           <input id="newPasscodeInput" type="text" inputmode="numeric" placeholder="新しいパスコード（例: 1800）" minlength="4" maxlength="12" required />
@@ -296,8 +333,8 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./data.js?v=7"></script>
-  <script src="./db.js?v=7"></script>
-  <script src="./app.js?v=7"></script>
+  <script src="./data.js?v=8"></script>
+  <script src="./db.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>
