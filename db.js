@@ -337,6 +337,9 @@
           if (incoming.editedSummary !== undefined) merged.editedSummary = incoming.editedSummary;
           if (incoming.editedDetails !== undefined) merged.editedDetails = incoming.editedDetails;
           if (incoming.editedToppings !== undefined) merged.editedToppings = incoming.editedToppings;
+          if (incoming.editedSeasonings !== undefined) merged.editedSeasonings = incoming.editedSeasonings;
+          if (incoming.editedYasaiTimer !== undefined) merged.editedYasaiTimer = incoming.editedYasaiTimer;
+          if (incoming.editedCallOrder !== undefined) merged.editedCallOrder = incoming.editedCallOrder;
           await txPut(STORE_OVERRIDES, merged);
         } else {
           await txPut(STORE_OVERRIDES, incoming);
