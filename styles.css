@@ -1071,6 +1071,88 @@ html, body {
   color: var(--text-muted);
 }
 
+/* View Lock Screen */
+body.view-locked {
+  overflow: hidden;
+}
+
+body.view-locked .app-header,
+body.view-locked .main-content,
+body.view-locked .bottom-nav {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.view-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: linear-gradient(165deg, #1e1b18 0%, #2e2924 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.view-lock-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 26px 22px 22px;
+  text-align: center;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+}
+
+.view-lock-logo {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 12px;
+  background: #ffe600;
+  border-radius: 16px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+}
+
+.view-lock-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.view-lock-card h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--dark);
+}
+
+.view-lock-sub {
+  margin: 4px 0 18px;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.view-lock-card input[type="password"] {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 16px;
+  text-align: center;
+  background: var(--surface-soft);
+}
+
+.view-lock-note {
+  margin: 14px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 /* Toast */
 .toast {
   position: fixed;
