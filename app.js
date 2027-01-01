@@ -9,6 +9,8 @@
     checks: {},
     overrides: {},
     customItems: [],
+    githubConfig: { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' },
+    isPublishing: false,
     // モーダル用の一時状態
     photoTargetItemId: null,
     pendingPhotoDataUrl: null,
@@ -26,6 +28,7 @@
     btnClearSearch: document.getElementById('btnClearSearch'),
     btnEditToggle: document.getElementById('btnEditToggle'),
     editModeBanner: document.getElementById('editModeBanner'),
+    btnQuickPublish: document.getElementById('btnQuickPublish'),
     btnLockNow: document.getElementById('btnLockNow'),
     btnSettings: document.getElementById('btnSettings'),
     // Modals
@@ -63,6 +66,14 @@
     customSummaryInput: document.getElementById('customSummaryInput'),
     customDetailsInput: document.getElementById('customDetailsInput'),
     settingsModal: document.getElementById('settingsModal'),
+    githubConfigForm: document.getElementById('githubConfigForm'),
+    ghRepoInput: document.getElementById('ghRepoInput'),
+    ghBranchInput: document.getElementById('ghBranchInput'),
+    ghTokenInput: document.getElementById('ghTokenInput'),
+    ghTokenStatus: document.getElementById('ghTokenStatus'),
+    btnClearGhToken: document.getElementById('btnClearGhToken'),
+    btnPublishGitHub: document.getElementById('btnPublishGitHub'),
+    btnForceSyncShared: document.getElementById('btnForceSyncShared'),
     btnExportJson: document.getElementById('btnExportJson'),
     importMergeInput: document.getElementById('importMergeInput'),
     importReplaceInput: document.getElementById('importReplaceInput'),
@@ -411,16 +422,64 @@
   function renderHeaderState() {
     const lockIcon = el.btnEditToggle.querySelector('.lock-icon');
     const lockLabel = el.btnEditToggle.querySelector('.lock-label');
+    const hasToken = !!(state.githubConfig && state.githubConfig.token);
     if (state.editMode) {
       el.btnEditToggle.classList.add('unlocked');
       lockIcon.textContent = '🔓';
       lockLabel.textContent = '編集中';
       el.editModeBanner.classList.remove('hidden');
+      el.btnQuickPublish.classList.toggle('hidden', !hasToken);
+      el.btnQuickPublish.disabled = state.isPublishing;
+      el.btnQuickPublish.textContent = state.isPublishing ? '反映中...' : '☁️ GitHub反映';
     } else {
       el.btnEditToggle.classList.remove('unlocked');
       lockIcon.textContent = '🔒';
       lockLabel.textContent = '閲覧中';
       el.editModeBanner.classList.add('hidden');
+    }
+  }
+
+  function refreshGitHubSettingsUI() {
+    const cfg = state.githubConfig || { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' };
+    el.ghRepoInput.value = cfg.repo || 'geru4te/ramen-ace-manual';
+    el.ghBranchInput.value = cfg.branch || 'main';
+    el.ghTokenInput.value = '';
+    if (cfg.token) {
+      el.ghTokenStatus.textContent = `✅ トークン登録済み（末尾: ...${cfg.token.slice(-4)}）`;
+      el.btnPublishGitHub.disabled = state.isPublishing;
+    } else {
+      el.ghTokenStatus.textContent = '未登録（登録するとスマホから直接 GitHub へ反映できます）';
+      el.btnPublishGitHub.disabled = true;
+    }
+    el.btnPublishGitHub.textContent = state.isPublishing
+      ? '⏳ GitHub へ反映中...'
+      : '🚀 今の編集内容を GitHub へ公開反映する';
+  }
+
+  async function runPublishToGitHub() {
+    if (state.isPublishing) return;
+    if (!state.githubConfig || !state.githubConfig.token) {
+      showToast('⚙️ 設定から GitHub トークンを登録してください');
+      refreshGitHubSettingsUI();
+      openModal(el.settingsModal);
+      return;
+    }
+    if (!confirm('現在このスマホで編集した本文・写真・補足メモを GitHub（全員のURL）へ公開反映しますか？')) {
+      return;
+    }
+    state.isPublishing = true;
+    renderHeaderState();
+    refreshGitHubSettingsUI();
+    try {
+      await window.ManualDB.publishToGitHub(state.githubConfig, state.overrides, state.customItems);
+      showToast('✅ GitHubへ公開反映しました！（約1分で全員に反映）');
+      closeModal(el.settingsModal);
+    } catch (err) {
+      alert(err.message || 'GitHub への反映に失敗しました');
+    } finally {
+      state.isPublishing = false;
+      renderHeaderState();
+      refreshGitHubSettingsUI();
     }
   }
 
@@ -595,7 +654,58 @@
     // 設定モーダル
     el.btnSettings.addEventListener('click', () => {
       el.newPasscodeInput.value = '';
+      refreshGitHubSettingsUI();
       openModal(el.settingsModal);
+    });
+
+    // GitHub 公開設定の保存
+    el.githubConfigForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const repo = el.ghRepoInput.value.trim();
+      const branch = el.ghBranchInput.value.trim() || 'main';
+      const enteredToken = el.ghTokenInput.value.trim();
+      const token = enteredToken || (state.githubConfig ? state.githubConfig.token : '');
+      state.githubConfig = { repo, branch, token };
+      await window.ManualDB.saveGitHubConfig(state.githubConfig);
+      refreshGitHubSettingsUI();
+      renderHeaderState();
+      showToast('☁️ GitHub 設定を保存しました');
+    });
+
+    // GitHub トークン削除
+    el.btnClearGhToken.addEventListener('click', async () => {
+      if (!confirm('このスマホに保存されている GitHub トークンを削除しますか？')) return;
+      state.githubConfig = {
+        ...(state.githubConfig || { repo: 'geru4te/ramen-ace-manual', branch: 'main' }),
+        token: ''
+      };
+      await window.ManualDB.saveGitHubConfig(state.githubConfig);
+      refreshGitHubSettingsUI();
+      renderHeaderState();
+      showToast('トークンを削除しました');
+    });
+
+    // GitHub へ直接公開反映
+    el.btnPublishGitHub.addEventListener('click', runPublishToGitHub);
+    el.btnQuickPublish.addEventListener('click', runPublishToGitHub);
+
+    // GitHub の最新 shared-data.json を強制再読み込み
+    el.btnForceSyncShared.addEventListener('click', async () => {
+      if (!confirm('GitHub 上の最新公開データを読み込みますか？（未反映のローカル編集は上書きされます）')) return;
+      try {
+        const res = await window.ManualDB.syncFromSharedJson(true);
+        if (res.synced && res.data) {
+          state.overrides = res.data.overrides;
+          state.customItems = res.data.customItems;
+          renderAll();
+          closeModal(el.settingsModal);
+          showToast('🔄 最新データを読み込みました');
+        } else {
+          showToast('まだ公開データがありません');
+        }
+      } catch (err) {
+        alert('最新データの読み込みに失敗しました（通信環境を確認してください）');
+      }
     });
 
     // モーダル閉じる共通
@@ -959,11 +1069,25 @@
       state.customItems = data.customItems;
       state.checks = data.checks;
       state.passcode = data.passcode;
+      state.githubConfig = data.githubConfig;
     } catch (err) {
       console.warn('IndexedDB初期化エラー（メモリのみで続行）:', err);
     }
     bindEvents();
     renderAll();
+
+    // バックグラウンドで GitHub 上の最新 shared-data.json を確認・自動同期
+    try {
+      const syncRes = await window.ManualDB.syncFromSharedJson(false);
+      if (syncRes.synced && syncRes.data) {
+        state.overrides = syncRes.data.overrides;
+        state.customItems = syncRes.data.customItems;
+        renderAll();
+        showToast('🔄 最新のマニュアル内容に更新しました');
+      }
+    } catch (err) {
+      // オフライン時やローカル直開き時は静かに無視
+    }
   }
 
   init();
