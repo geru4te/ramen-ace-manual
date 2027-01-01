@@ -1,6 +1,15 @@
 // ラーメンエース バイトマニュアル メインロジック
 
 (function () {
+  const DEFAULT_TOPPING_BOXES = [
+    { k: '🥚 生たまご', v: '割らずに深皿2個重ねの中へ' },
+    { k: '🌶 生唐辛子・生姜', v: '小皿（唐辛子＝匙1／生姜＝レンゲ3/4）' },
+    { k: '🧀 魚粉・粉チーズ', v: '深皿でグラム計量（汁なし時は要確認）' },
+    { k: '🍜 汁なし黄身', v: '黄身分離→ガスバーナーへ（2個〜は小皿分け）' },
+    { k: '🧊 つけめん', v: '専用丼を冷水へ＋ごま・ゆず果汁を水切りへ' },
+    { k: '📍 置き場所', v: '店長がチャーシュー切った後の容器の上' }
+  ];
+
   const state = {
     activeSectionId: 'open',
     searchQuery: '',
@@ -17,6 +26,7 @@
     noteTargetItemId: null,
     editingNoteId: null,
     editTextTargetItemId: null,
+    toppingTargetItemId: null,
     customItemTarget: null
   };
 
@@ -59,6 +69,11 @@
     editItemSummaryInput: document.getElementById('editItemSummaryInput'),
     editItemDetailsInput: document.getElementById('editItemDetailsInput'),
     btnResetItemText: document.getElementById('btnResetItemText'),
+    toppingModal: document.getElementById('toppingModal'),
+    toppingForm: document.getElementById('toppingForm'),
+    toppingEditorList: document.getElementById('toppingEditorList'),
+    btnAddToppingRow: document.getElementById('btnAddToppingRow'),
+    btnResetToppings: document.getElementById('btnResetToppings'),
     customItemModal: document.getElementById('customItemModal'),
     customItemGroupTitle: document.getElementById('customItemGroupTitle'),
     customItemForm: document.getElementById('customItemForm'),
@@ -161,7 +176,15 @@
     return { total, done };
   }
 
-  function renderVisualCard(type) {
+  function getToppingBoxes(itemId) {
+    const ov = state.overrides[itemId];
+    if (ov && Array.isArray(ov.editedToppings)) {
+      return ov.editedToppings;
+    }
+    return DEFAULT_TOPPING_BOXES;
+  }
+
+  function renderVisualCard(type, itemId) {
     if (type === 'seasonings') {
       const list = [
         '爪楊枝', 'お酢', '一味', '醤油',
@@ -207,17 +230,17 @@
       `;
     }
     if (type === 'toppings') {
-      const boxes = [
-        { k: '🥚 生たまご', v: '割らずに深皿2個重ねの中へ' },
-        { k: '🌶 生唐辛子・生姜', v: '小皿（唐辛子＝匙1／生姜＝レンゲ3/4）' },
-        { k: '🧀 魚粉・粉チーズ', v: '深皿でグラム計量（汁なし時は要確認）' },
-        { k: '🍜 汁なし黄身', v: '黄身分離→ガスバーナーへ（2個〜は小皿分け）' },
-        { k: '🧊 つけめん', v: '専用丼を冷水へ＋ごま・ゆず果汁を水切りへ' },
-        { k: '📍 置き場所', v: '店長がチャーシュー切った後の容器の上' }
-      ];
+      const boxes = getToppingBoxes(itemId);
       return `
         <div class="visual-card">
-          <div class="visual-card-title">🥣 トッピング・サイド準備 早見表（ヤサイが先！）</div>
+          <div class="visual-card-title" style="justify-content: space-between;">
+            <span>🥣 トッピング・サイド準備 早見表（ヤサイが先！）</span>
+            ${
+              state.editMode
+                ? `<button class="mini-link-btn" type="button" data-action="edit-toppings" data-item-id="${escapeHtml(itemId)}" style="background:#fff; border:1px solid var(--accent-border); border-radius:6px; padding:2px 8px; color:#7c5200;">✏️ 早見表を編集</button>`
+                : ''
+            }
+          </div>
           <div class="topping-grid">
             ${boxes
               .map(
@@ -379,7 +402,7 @@
             ? `<ul class="item-details">${item.details.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
             : ''
         }
-        ${item.visualCard ? renderVisualCard(item.visualCard) : ''}
+        ${item.visualCard ? renderVisualCard(item.visualCard, item.id) : ''}
         ${allPhotosHtml}
         ${notesHtml}
         ${
@@ -499,6 +522,9 @@
               item.summary,
               ...(item.details || []),
               ...(item.tags || []),
+              ...(item.visualCard === 'toppings'
+                ? getToppingBoxes(item.id).flatMap((b) => [b.k, b.v])
+                : []),
               ...(ov.notes || []).map((n) => n.text),
               ...(ov.photos || []).map((p) => p.caption || '')
             ]
@@ -754,6 +780,17 @@
         return;
       }
 
+      if (action === 'edit-toppings') {
+        const itemId = target.dataset.itemId;
+        state.toppingTargetItemId = itemId;
+        const boxes = getToppingBoxes(itemId);
+        const isEdited = !!(state.overrides[itemId] && Array.isArray(state.overrides[itemId].editedToppings));
+        el.btnResetToppings.classList.toggle('hidden', !isEdited);
+        renderToppingEditorRows(boxes);
+        openModal(el.toppingModal);
+        return;
+      }
+
       if (action === 'edit-item-text') {
         const itemId = target.dataset.itemId;
         const raw = findRawItemById(itemId);
@@ -924,6 +961,81 @@
       closeModal(el.noteModal);
       renderAll();
       showToast('📝 補足メモを保存しました');
+    });
+
+    // トッピング早見表エディタの行描画
+    function renderToppingEditorRows(boxes) {
+      el.toppingEditorList.innerHTML = boxes
+        .map(
+          (b, idx) => `
+        <div class="topping-edit-row" style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <input type="text" class="tp-k-input" value="${escapeHtml(b.k)}" placeholder="項目名（例: 🥚 生たまご）" required style="flex: 1;" />
+            <button type="button" class="mini-link-btn danger tp-remove-btn" data-idx="${idx}" aria-label="削除" style="font-size: 14px; padding: 4px 8px;">✕</button>
+          </div>
+          <input type="text" class="tp-v-input" value="${escapeHtml(b.v)}" placeholder="準備内容（例: 割らずに深皿2個重ねの中へ）" required />
+        </div>
+      `
+        )
+        .join('');
+    }
+
+    el.toppingEditorList.addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('.tp-remove-btn');
+      if (!rmBtn) return;
+      const row = rmBtn.closest('.topping-edit-row');
+      if (row) row.remove();
+    });
+
+    el.btnAddToppingRow.addEventListener('click', () => {
+      const div = document.createElement('div');
+      div.className = 'topping-edit-row';
+      div.style.cssText =
+        'background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;';
+      div.innerHTML = `
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <input type="text" class="tp-k-input" value="" placeholder="項目名（例: 🧄 限定トッピング）" required style="flex: 1;" />
+          <button type="button" class="mini-link-btn danger tp-remove-btn" aria-label="削除" style="font-size: 14px; padding: 4px 8px;">✕</button>
+        </div>
+        <input type="text" class="tp-v-input" value="" placeholder="準備内容・皿・グラム数など" required />
+      `;
+      el.toppingEditorList.appendChild(div);
+      const firstInput = div.querySelector('.tp-k-input');
+      if (firstInput) firstInput.focus();
+    });
+
+    el.toppingForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const itemId = state.toppingTargetItemId;
+      if (!itemId) return;
+      const rows = Array.from(el.toppingEditorList.querySelectorAll('.topping-edit-row'));
+      const boxes = rows
+        .map((r) => ({
+          k: r.querySelector('.tp-k-input').value.trim(),
+          v: r.querySelector('.tp-v-input').value.trim()
+        }))
+        .filter((b) => b.k || b.v);
+      const ov = state.overrides[itemId] || { itemId, photos: [], notes: [] };
+      ov.editedToppings = boxes;
+      state.overrides[itemId] = ov;
+      await window.ManualDB.saveItemOverride(ov);
+      closeModal(el.toppingModal);
+      renderAll();
+      showToast('🥣 トッピング早見表を保存しました');
+    });
+
+    el.btnResetToppings.addEventListener('click', async () => {
+      const itemId = state.toppingTargetItemId;
+      if (!itemId) return;
+      if (!confirm('トッピング早見表を初期状態に戻しますか？')) return;
+      const ov = state.overrides[itemId];
+      if (ov) {
+        delete ov.editedToppings;
+        await window.ManualDB.saveItemOverride(ov);
+      }
+      closeModal(el.toppingModal);
+      renderAll();
+      showToast('早見表を初期状態に戻しました');
     });
 
     // 本文テキスト編集保存
