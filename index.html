@@ -178,6 +178,31 @@
     </div>
   </div>
 
+  <!-- トッピング早見表編集モーダル -->
+  <div id="toppingModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="トッピング早見表を編集">
+    <div class="modal-backdrop" data-close="toppingModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2>🥣 トッピング早見表を編集</h2>
+        <button class="sheet-close" type="button" data-close="toppingModal">✕</button>
+      </div>
+      <p class="sheet-desc">各トッピングの名前・準備内容を書き換えたり、新しい項目を追加できます。</p>
+      <form id="toppingForm">
+        <div id="toppingEditorList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        <button id="btnAddToppingRow" type="button" class="add-custom-item-btn" style="margin-top: 10px;">
+          ＋ トッピング項目を追加
+        </button>
+        <div class="sheet-actions" style="justify-content: space-between; flex-wrap: wrap;">
+          <button id="btnResetToppings" type="button" class="btn btn-outline-danger hidden">初期値に戻す</button>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <button type="button" class="btn btn-secondary" data-close="toppingModal">キャンセル</button>
+            <button type="submit" class="btn btn-primary">保存する</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 新しい手順項目追加モーダル -->
   <div id="customItemModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="新しい手順を追加">
     <div class="modal-backdrop" data-close="customItemModal"></div>
@@ -271,8 +296,8 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./data.js?v=3"></script>
-  <script src="./db.js?v=3"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./data.js?v=4"></script>
+  <script src="./db.js?v=4"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>
