@@ -119,13 +119,14 @@
   }
 
   async function loadAllData() {
-    const [overridesArr, customItemsArr, checksObj, passcodeObj, ghConfigObj, lastSyncObj] = await Promise.all([
+    const [overridesArr, customItemsArr, checksObj, passcodeObj, ghConfigObj, lastSyncObj, itemOrdersObj] = await Promise.all([
       txGetAll(STORE_OVERRIDES),
       txGetAll(STORE_CUSTOM_ITEMS),
       txGet(STORE_STATE, 'checks'),
       txGet(STORE_STATE, 'passcode'),
       txGet(STORE_STATE, 'githubConfig'),
-      txGet(STORE_STATE, 'lastSharedSyncAt')
+      txGet(STORE_STATE, 'lastSharedSyncAt'),
+      txGet(STORE_STATE, 'itemOrders')
     ]);
     const overrides = {};
     overridesArr.forEach((o) => {
@@ -139,7 +140,8 @@
       githubConfig: ghConfigObj
         ? ghConfigObj.value
         : { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' },
-      lastSharedSyncAt: lastSyncObj ? lastSyncObj.value : null
+      lastSharedSyncAt: lastSyncObj ? lastSyncObj.value : null,
+      itemOrders: itemOrdersObj ? itemOrdersObj.value : {}
     };
   }
 
@@ -170,6 +172,10 @@
 
   async function saveLastSharedSyncAt(ts) {
     return txPut(STORE_STATE, { key: 'lastSharedSyncAt', value: ts });
+  }
+
+  async function saveItemOrders(ordersMap) {
+    return txPut(STORE_STATE, { key: 'itemOrders', value: ordersMap || {} });
   }
 
   // 日本語・大容量画像でも安全に UTF-8 → Base64 変換
@@ -208,13 +214,16 @@
         await txPut(STORE_CUSTOM_ITEMS, ci);
       }
     }
+    if (remote.itemOrders && typeof remote.itemOrders === 'object') {
+      await saveItemOrders(remote.itemOrders);
+    }
     await saveLastSharedSyncAt(remote.updatedAt);
     const data = await loadAllData();
     return { synced: true, updatedAt: remote.updatedAt, data };
   }
 
-  // 現在のローカル編集内容（本文編集・写真・補足メモ・追加手順）を GitHub の shared-data.json へ直接公開
-  async function publishToGitHub(config, overrides, customItems) {
+  // 現在のローカル編集内容（本文編集・写真・補足メモ・追加手順・並び順）を GitHub の shared-data.json へ直接公開
+  async function publishToGitHub(config, overrides, customItems, itemOrders) {
     const repo = (config && config.repo ? config.repo : '').trim();
     const branch = (config && config.branch ? config.branch : 'main').trim() || 'main';
     const token = (config && config.token ? config.token : '').trim();
@@ -250,7 +259,8 @@
       version: 1,
       updatedAt: nowIso,
       overrides: overrides || {},
-      customItems: customItems || []
+      customItems: customItems || [],
+      itemOrders: itemOrders || {}
     };
     const jsonString = JSON.stringify(payloadObj, null, 2);
     const body = {
@@ -294,6 +304,7 @@
       exportedAt: new Date().toISOString(),
       overrides: all.overrides,
       customItems: all.customItems,
+      itemOrders: all.itemOrders,
       passcode: all.passcode
     };
     return JSON.stringify(payload, null, 2);
@@ -351,6 +362,9 @@
         await txPut(STORE_CUSTOM_ITEMS, ci);
       }
     }
+    if (data.itemOrders && typeof data.itemOrders === 'object') {
+      await saveItemOrders(data.itemOrders);
+    }
     if (data.passcode && mode === 'replace') {
       await savePasscode(String(data.passcode));
     }
@@ -366,6 +380,7 @@
     saveChecks,
     savePasscode,
     saveGitHubConfig,
+    saveItemOrders,
     syncFromSharedJson,
     publishToGitHub,
     exportBackupJSON,
