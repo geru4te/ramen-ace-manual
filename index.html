@@ -148,6 +148,33 @@
     </div>
   </div>
 
+  <!-- 本文テキスト編集モーダル -->
+  <div id="editItemModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="本文テキストを編集">
+    <div class="modal-backdrop" data-close="editItemModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-header">
+        <h2>✏️ 本文を編集</h2>
+        <button class="sheet-close" type="button" data-close="editItemModal">✕</button>
+      </div>
+      <p class="sheet-desc">タイトル・要点・箇条書きを直接書き換えられます。</p>
+      <form id="editItemForm">
+        <label class="field-label" for="editItemTitleInput">タイトル（必須）</label>
+        <input id="editItemTitleInput" type="text" required />
+        <label class="field-label" for="editItemSummaryInput">要点（必須）</label>
+        <textarea id="editItemSummaryInput" rows="3" required></textarea>
+        <label class="field-label" for="editItemDetailsInput">詳細・箇条書き（1行＝1項目）</label>
+        <textarea id="editItemDetailsInput" rows="6" placeholder="1行ごとに箇条書きとして表示されます"></textarea>
+        <div class="sheet-actions" style="justify-content: space-between; flex-wrap: wrap;">
+          <button id="btnResetItemText" type="button" class="btn btn-outline-danger hidden">元の文章に戻す</button>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <button type="button" class="btn btn-secondary" data-close="editItemModal">キャンセル</button>
+            <button type="submit" class="btn btn-primary">保存する</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 新しい手順項目追加モーダル -->
   <div id="customItemModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="新しい手順を追加">
     <div class="modal-backdrop" data-close="customItemModal"></div>
@@ -215,8 +242,8 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./data.js"></script>
-  <script src="./db.js"></script>
-  <script src="./app.js"></script>
+  <script src="./data.js?v=2"></script>
+  <script src="./db.js?v=2"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>
