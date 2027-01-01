@@ -336,6 +336,7 @@
           if (incoming.editedTitle !== undefined) merged.editedTitle = incoming.editedTitle;
           if (incoming.editedSummary !== undefined) merged.editedSummary = incoming.editedSummary;
           if (incoming.editedDetails !== undefined) merged.editedDetails = incoming.editedDetails;
+          if (incoming.editedToppings !== undefined) merged.editedToppings = incoming.editedToppings;
           await txPut(STORE_OVERRIDES, merged);
         } else {
           await txPut(STORE_OVERRIDES, incoming);
