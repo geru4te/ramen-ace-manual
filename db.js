@@ -119,11 +119,13 @@
   }
 
   async function loadAllData() {
-    const [overridesArr, customItemsArr, checksObj, passcodeObj] = await Promise.all([
+    const [overridesArr, customItemsArr, checksObj, passcodeObj, ghConfigObj, lastSyncObj] = await Promise.all([
       txGetAll(STORE_OVERRIDES),
       txGetAll(STORE_CUSTOM_ITEMS),
       txGet(STORE_STATE, 'checks'),
-      txGet(STORE_STATE, 'passcode')
+      txGet(STORE_STATE, 'passcode'),
+      txGet(STORE_STATE, 'githubConfig'),
+      txGet(STORE_STATE, 'lastSharedSyncAt')
     ]);
     const overrides = {};
     overridesArr.forEach((o) => {
@@ -133,7 +135,11 @@
       overrides,
       customItems: customItemsArr,
       checks: checksObj ? checksObj.value : {},
-      passcode: passcodeObj ? passcodeObj.value : '1800'
+      passcode: passcodeObj ? passcodeObj.value : '1800',
+      githubConfig: ghConfigObj
+        ? ghConfigObj.value
+        : { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' },
+      lastSharedSyncAt: lastSyncObj ? lastSyncObj.value : null
     };
   }
 
@@ -156,6 +162,128 @@
 
   async function savePasscode(code) {
     return txPut(STORE_STATE, { key: 'passcode', value: code });
+  }
+
+  async function saveGitHubConfig(config) {
+    return txPut(STORE_STATE, { key: 'githubConfig', value: config });
+  }
+
+  async function saveLastSharedSyncAt(ts) {
+    return txPut(STORE_STATE, { key: 'lastSharedSyncAt', value: ts });
+  }
+
+  // 日本語・大容量画像でも安全に UTF-8 → Base64 変換
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  // 公開中の shared-data.json を取得してローカルへ反映
+  async function syncFromSharedJson(force = false) {
+    const res = await fetch(`./shared-data.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return { synced: false };
+    const remote = await res.json();
+    if (!remote || remote.app !== 'ramen-ace-manual' || !remote.updatedAt) {
+      return { synced: false };
+    }
+    const lastSyncObj = await txGet(STORE_STATE, 'lastSharedSyncAt');
+    const lastSyncAt = lastSyncObj ? lastSyncObj.value : null;
+    if (!force && lastSyncAt && lastSyncAt >= remote.updatedAt) {
+      return { synced: false };
+    }
+    await txClear(STORE_OVERRIDES);
+    await txClear(STORE_CUSTOM_ITEMS);
+    if (remote.overrides && typeof remote.overrides === 'object') {
+      for (const itemId of Object.keys(remote.overrides)) {
+        await txPut(STORE_OVERRIDES, remote.overrides[itemId]);
+      }
+    }
+    if (Array.isArray(remote.customItems)) {
+      for (const ci of remote.customItems) {
+        await txPut(STORE_CUSTOM_ITEMS, ci);
+      }
+    }
+    await saveLastSharedSyncAt(remote.updatedAt);
+    const data = await loadAllData();
+    return { synced: true, updatedAt: remote.updatedAt, data };
+  }
+
+  // 現在のローカル編集内容（本文編集・写真・補足メモ・追加手順）を GitHub の shared-data.json へ直接公開
+  async function publishToGitHub(config, overrides, customItems) {
+    const repo = (config && config.repo ? config.repo : '').trim();
+    const branch = (config && config.branch ? config.branch : 'main').trim() || 'main';
+    const token = (config && config.token ? config.token : '').trim();
+    if (!repo || !token) {
+      throw new Error('設定画面（⚙️）から GitHub トークンを登録してください。');
+    }
+
+    const apiBase = `https://api.github.com/repos/${repo}/contents/shared-data.json`;
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+
+    // 既存ファイルの sha を取得（なければ新規作成）
+    let sha = null;
+    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}&t=${Date.now()}`, {
+      method: 'GET',
+      headers
+    });
+    if (getRes.ok) {
+      const getJson = await getRes.json();
+      sha = getJson.sha || null;
+    } else if (getRes.status === 401 || getRes.status === 403) {
+      throw new Error('GitHub トークンの認証または権限（Contents: Read and write）を確認してください。');
+    } else if (getRes.status !== 404) {
+      throw new Error(`GitHub からの取得に失敗しました (HTTP ${getRes.status})`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const payloadObj = {
+      app: 'ramen-ace-manual',
+      version: 1,
+      updatedAt: nowIso,
+      overrides: overrides || {},
+      customItems: customItems || []
+    };
+    const jsonString = JSON.stringify(payloadObj, null, 2);
+    const body = {
+      message: `スマホからマニュアル内容を更新 (${nowIso.slice(0, 16).replace('T', ' ')})`,
+      content: utf8ToBase64(jsonString),
+      branch
+    };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(apiBase, {
+      method: 'PUT',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (!putRes.ok) {
+      let detail = `HTTP ${putRes.status}`;
+      try {
+        const errJson = await putRes.json();
+        if (errJson && errJson.message) detail = errJson.message;
+      } catch (_) {}
+      throw new Error(`GitHub への反映に失敗しました：${detail}`);
+    }
+
+    const result = await putRes.json();
+    await saveLastSharedSyncAt(nowIso);
+    return {
+      updatedAt: nowIso,
+      commitUrl: result && result.commit ? result.commit.html_url : ''
+    };
   }
 
   async function exportBackupJSON() {
@@ -233,6 +361,9 @@
     deleteCustomItem,
     saveChecks,
     savePasscode,
+    saveGitHubConfig,
+    syncFromSharedJson,
+    publishToGitHub,
     exportBackupJSON,
     importBackupJSON
   };
