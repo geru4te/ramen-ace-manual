@@ -1,6 +1,9 @@
 // ラーメンエース バイトマニュアル メインロジック
 
 (function () {
+  const DEFAULT_VIEW_PASSWORD = 'ace1800';
+  const VIEW_AUTH_STORAGE_KEY = 'ramenAceViewAuthHash';
+
   const DEFAULT_SEASONINGS = [
     '爪楊枝', 'お酢', '一味', '醤油',
     '箸', 'コショウ', 'カレー粉', '青のり'
@@ -35,6 +38,7 @@
     overrides: {},
     customItems: [],
     itemOrders: {},
+    viewPasswordHash: null,
     githubConfig: { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' },
     isPublishing: false,
     // モーダル用の一時状態
@@ -113,7 +117,14 @@
     importReplaceInput: document.getElementById('importReplaceInput'),
     changePasscodeForm: document.getElementById('changePasscodeForm'),
     newPasscodeInput: document.getElementById('newPasscodeInput'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    viewLockScreen: document.getElementById('viewLockScreen'),
+    viewLockForm: document.getElementById('viewLockForm'),
+    viewLockInput: document.getElementById('viewLockInput'),
+    viewLockError: document.getElementById('viewLockError'),
+    changeViewPasswordForm: document.getElementById('changeViewPasswordForm'),
+    newViewPasswordInput: document.getElementById('newViewPasswordInput'),
+    btnViewLogout: document.getElementById('btnViewLogout')
   };
 
   let toastTimer = null;
@@ -557,7 +568,13 @@
     renderHeaderState();
     refreshGitHubSettingsUI();
     try {
-      await window.ManualDB.publishToGitHub(state.githubConfig, state.overrides, state.customItems, state.itemOrders);
+      await window.ManualDB.publishToGitHub(
+        state.githubConfig,
+        state.overrides,
+        state.customItems,
+        state.itemOrders,
+        state.viewPasswordHash
+      );
       showToast('✅ GitHubへ公開反映しました！（約1分で全員に反映）');
       closeModal(el.settingsModal);
     } catch (err) {
@@ -1355,6 +1372,50 @@
     el.importMergeInput.addEventListener('change', () => handleImport(el.importMergeInput, 'merge'));
     el.importReplaceInput.addEventListener('change', () => handleImport(el.importReplaceInput, 'replace'));
 
+    // 閲覧ロック解除フォーム
+    el.viewLockForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const entered = el.viewLockInput.value.trim();
+      const enteredHash = await window.ManualDB.hashText(entered);
+      if (enteredHash === state.viewPasswordHash) {
+        try {
+          localStorage.setItem(VIEW_AUTH_STORAGE_KEY, state.viewPasswordHash);
+        } catch (_) {}
+        el.viewLockError.classList.add('hidden');
+        el.viewLockInput.value = '';
+        unlockViewScreen();
+      } else {
+        el.viewLockError.classList.remove('hidden');
+        el.viewLockInput.select();
+      }
+    });
+
+    // 閲覧パスワード変更
+    el.changeViewPasswordForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nextPw = el.newViewPasswordInput.value.trim();
+      if (nextPw.length < 4) return;
+      const nextHash = await window.ManualDB.hashText(nextPw);
+      state.viewPasswordHash = nextHash;
+      await window.ManualDB.saveViewPasswordHash(nextHash);
+      try {
+        localStorage.setItem(VIEW_AUTH_STORAGE_KEY, nextHash);
+      } catch (_) {}
+      el.newViewPasswordInput.value = '';
+      showToast('🔐 閲覧パスワードを変更しました（全員へ適用するにはGitHub反映を押してください）');
+    });
+
+    // 閲覧ロックへ戻す
+    el.btnViewLogout.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(VIEW_AUTH_STORAGE_KEY);
+      } catch (_) {}
+      state.editMode = false;
+      closeModal(el.settingsModal);
+      lockViewScreen();
+      renderHeaderState();
+    });
+
     // パスコード変更
     el.changePasscodeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1367,6 +1428,30 @@
     });
   }
 
+  function lockViewScreen() {
+    document.body.classList.add('view-locked');
+    el.viewLockScreen.classList.remove('hidden');
+    el.viewLockError.classList.add('hidden');
+    setTimeout(() => el.viewLockInput && el.viewLockInput.focus(), 100);
+  }
+
+  function unlockViewScreen() {
+    document.body.classList.remove('view-locked');
+    el.viewLockScreen.classList.add('hidden');
+  }
+
+  function checkViewAuth() {
+    let savedHash = null;
+    try {
+      savedHash = localStorage.getItem(VIEW_AUTH_STORAGE_KEY);
+    } catch (_) {}
+    if (savedHash && savedHash === state.viewPasswordHash) {
+      unlockViewScreen();
+    } else {
+      lockViewScreen();
+    }
+  }
+
   // 初期化
   async function init() {
     try {
@@ -1377,10 +1462,13 @@
       state.checks = data.checks;
       state.passcode = data.passcode;
       state.githubConfig = data.githubConfig;
+      state.viewPasswordHash = data.viewPasswordHash || (await window.ManualDB.hashText(DEFAULT_VIEW_PASSWORD));
     } catch (err) {
       console.warn('IndexedDB初期化エラー（メモリのみで続行）:', err);
+      state.viewPasswordHash = await window.ManualDB.hashText(DEFAULT_VIEW_PASSWORD);
     }
     bindEvents();
+    checkViewAuth();
     renderAll();
 
     // バックグラウンドで GitHub 上の最新 shared-data.json を確認・自動同期
@@ -1390,6 +1478,10 @@
         state.overrides = syncRes.data.overrides;
         state.customItems = syncRes.data.customItems;
         state.itemOrders = syncRes.data.itemOrders || {};
+        if (syncRes.data.viewPasswordHash) {
+          state.viewPasswordHash = syncRes.data.viewPasswordHash;
+          checkViewAuth();
+        }
         renderAll();
         showToast('🔄 最新のマニュアル内容に更新しました');
       }
