@@ -34,6 +34,7 @@
     checks: {},
     overrides: {},
     customItems: [],
+    itemOrders: {},
     githubConfig: { repo: 'geru4te/ramen-ace-manual', branch: 'main', token: '' },
     isPublishing: false,
     // モーダル用の一時状態
@@ -147,7 +148,16 @@
     const extras = state.customItems.filter(
       (ci) => ci.sectionId === sectionId && ci.groupId === group.id
     );
-    return [...group.items, ...extras];
+    const combined = [...group.items, ...extras];
+    const orderKey = `${sectionId}:${group.id}`;
+    const order = state.itemOrders && state.itemOrders[orderKey];
+    if (!Array.isArray(order) || !order.length) return combined;
+    const rank = new Map();
+    order.forEach((id, idx) => rank.set(id, idx));
+    return combined
+      .map((item, idx) => ({ item, idx, r: rank.has(item.id) ? rank.get(item.id) : 10000 + idx }))
+      .sort((a, b) => a.r - b.r)
+      .map((x) => x.item);
   }
 
   function findRawItemById(itemId) {
@@ -316,7 +326,7 @@
     return '';
   }
 
-  function renderItemCard(rawItem, hasChecklist, sectionBadgeText) {
+  function renderItemCard(rawItem, hasChecklist, sectionBadgeText, orderCtx) {
     const item = getEffectiveItem(rawItem);
     const ov = state.overrides[item.id] || { photos: [], notes: [] };
     const isChecked = hasChecklist && !!state.checks[item.id];
@@ -402,6 +412,18 @@
     `
       : '';
 
+    const moveBtnsHtml =
+      state.editMode && orderCtx
+        ? `
+        <button class="edit-action-btn" type="button" data-action="move-item" data-dir="-1" data-section-id="${escapeHtml(orderCtx.sectionId)}" data-group-id="${escapeHtml(orderCtx.groupId)}" data-item-id="${escapeHtml(item.id)}" ${orderCtx.index === 0 ? 'disabled' : ''}>
+          ↑ 上へ
+        </button>
+        <button class="edit-action-btn" type="button" data-action="move-item" data-dir="1" data-section-id="${escapeHtml(orderCtx.sectionId)}" data-group-id="${escapeHtml(orderCtx.groupId)}" data-item-id="${escapeHtml(item.id)}" ${orderCtx.index >= orderCtx.total - 1 ? 'disabled' : ''}>
+          ↓ 下へ
+        </button>
+      `
+        : '';
+
     const editBarHtml = state.editMode
       ? `
       <div class="item-edit-bar">
@@ -414,6 +436,7 @@
         <button class="edit-action-btn" type="button" data-action="add-note" data-item-id="${escapeHtml(item.id)}" data-item-title="${escapeHtml(item.title)}">
           📝 補足メモを追加
         </button>
+        ${moveBtnsHtml}
         ${
           item.isCustom
             ? `<button class="edit-action-btn danger" type="button" data-action="delete-custom-item" data-item-id="${escapeHtml(item.id)}">🗑 この手順を削除</button>`
@@ -534,7 +557,7 @@
     renderHeaderState();
     refreshGitHubSettingsUI();
     try {
-      await window.ManualDB.publishToGitHub(state.githubConfig, state.overrides, state.customItems);
+      await window.ManualDB.publishToGitHub(state.githubConfig, state.overrides, state.customItems, state.itemOrders);
       showToast('✅ GitHubへ公開反映しました！（約1分で全員に反映）');
       closeModal(el.settingsModal);
     } catch (err) {
@@ -632,7 +655,16 @@
                 ${g.badge ? `<span class="group-badge">${escapeHtml(g.badge)}</span>` : ''}
               </h3>
             </div>
-            ${items.map((item) => renderItemCard(item, sec.hasChecklist, '')).join('')}
+            ${items
+              .map((item, idx) =>
+                renderItemCard(item, sec.hasChecklist, '', {
+                  sectionId: sec.id,
+                  groupId: g.id,
+                  index: idx,
+                  total: items.length
+                })
+              )
+              .join('')}
             ${
               state.editMode
                 ? `<button class="add-custom-item-btn" type="button" data-action="open-custom-item" data-section-id="${sec.id}" data-group-id="${g.id}" data-group-title="${escapeHtml(g.title)}">＋ このグループに新しい手順を追加</button>`
@@ -770,6 +802,7 @@
         if (res.synced && res.data) {
           state.overrides = res.data.overrides;
           state.customItems = res.data.customItems;
+          state.itemOrders = res.data.itemOrders || {};
           renderAll();
           closeModal(el.settingsModal);
           showToast('🔄 最新データを読み込みました');
@@ -824,6 +857,26 @@
         el.lightboxImg.src = target.dataset.src;
         el.lightboxCaption.textContent = target.dataset.caption || '';
         openModal(el.lightboxModal);
+        return;
+      }
+
+      if (action === 'move-item') {
+        const secId = target.dataset.sectionId;
+        const groupId = target.dataset.groupId;
+        const itemId = target.dataset.itemId;
+        const dir = parseInt(target.dataset.dir, 10);
+        const sec = window.MANUAL_SECTIONS.find((s) => s.id === secId);
+        const grp = sec && sec.groups.find((g) => g.id === groupId);
+        if (!grp) return;
+        const items = getGroupItems(secId, grp);
+        const ids = items.map((it) => it.id);
+        const idx = ids.indexOf(itemId);
+        const nextIdx = idx + dir;
+        if (idx < 0 || nextIdx < 0 || nextIdx >= ids.length) return;
+        [ids[idx], ids[nextIdx]] = [ids[nextIdx], ids[idx]];
+        state.itemOrders[`${secId}:${groupId}`] = ids;
+        await window.ManualDB.saveItemOrders(state.itemOrders);
+        renderAll();
         return;
       }
 
@@ -1287,6 +1340,7 @@
         const reloaded = await window.ManualDB.importBackupJSON(text, mode);
         state.overrides = reloaded.overrides;
         state.customItems = reloaded.customItems;
+        state.itemOrders = reloaded.itemOrders || {};
         state.passcode = reloaded.passcode;
         closeModal(el.settingsModal);
         renderAll();
@@ -1319,6 +1373,7 @@
       const data = await window.ManualDB.loadAllData();
       state.overrides = data.overrides;
       state.customItems = data.customItems;
+      state.itemOrders = data.itemOrders || {};
       state.checks = data.checks;
       state.passcode = data.passcode;
       state.githubConfig = data.githubConfig;
@@ -1334,6 +1389,7 @@
       if (syncRes.synced && syncRes.data) {
         state.overrides = syncRes.data.overrides;
         state.customItems = syncRes.data.customItems;
+        state.itemOrders = syncRes.data.itemOrders || {};
         renderAll();
         showToast('🔄 最新のマニュアル内容に更新しました');
       }
